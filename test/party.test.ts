@@ -107,6 +107,19 @@ test('calouros: média, bônus do desafio e quem cantou não vota', () => {
   assert.deepEqual(r.stamps, { fogo: 1, palco: 1 });
 });
 
+test('dá para votar em qualquer um dos três desafios, inclusive o primeiro da lista', () => {
+  const { party, id } = setup(['Ana', 'Bia'], 'calouros', true);
+  party.add(id.Ana, video(), null);
+  party.handle(TV, { t: 'start' });
+  stage(party).options = [5, 0, 9];
+  for (const index of [0, 1, 2]) {
+    party.handle(as(id.Bia), { t: 'challenge', index });
+    assert.deepEqual(party.view(TV).stage!.options.map((o) => o.votes), [0, 1, 2].map((i) => Number(i === index)));
+  }
+  party.handle(as(id.Bia), { t: 'challenge', index: 3 });
+  assert.equal(party.view(as(id.Bia)).me!.challengeVote, 2);
+});
+
 test('voto fica escondido até o resultado e anônimo quando secreto', () => {
   const { party, id } = setup(['Ana', 'Bia', 'Caio']);
   party.add(id.Ana, video(), null);

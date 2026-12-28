@@ -481,7 +481,7 @@ export class Party {
         const s = this.stageIn('calling');
         if (!me) return;
         if (s.singers.includes(me.id)) throw new UserError('Quem canta não escolhe o próprio desafio.');
-        if (!s.options[msg.index]) return;
+        if (s.options[msg.index] === undefined) return;
         s.challengeVotes[me.id] = msg.index;
         return;
       }

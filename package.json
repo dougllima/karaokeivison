@@ -16,7 +16,6 @@
   "dependencies": {
     "@fontsource/barlow-semi-condensed": "^6.0.1",
     "@fontsource/carter-one": "^6.0.0",
-    "@fontsource/knewave": "^6.0.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
