@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { MODES, STAMPS, TEAMS, formatScore, shirtText } from '../../shared/game.ts';
 import type { PublicPlayer, RankRow, View } from '../../shared/game.ts';
 import type { Toast } from './link.ts';
@@ -13,6 +14,20 @@ export function suspense(v: View): { step: number; total: number } {
   if (v.mode === 'livre' || !v.stage?.result?.votes) return { step: 0, total: 0 };
   const step = Math.min(350, 2400 / Math.max(1, n));
   return { step, total: step * (n + 1) };
+}
+let seen = { id: '', at: 0 };
+/** No celular: já pode mostrar nota e placar? Só depois do suspense da TV. */
+export function useRevealed(v: View): boolean {
+  const id = v.phase === 'result' ? v.stage!.id : '';
+  if (id && seen.id !== id) seen = { id, at: Date.now() };
+  const left = id ? seen.at + suspense(v).total - Date.now() : 0;
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    if (left <= 0) return;
+    const t = setTimeout(() => refresh((n) => n + 1), left + 10);
+    return () => clearTimeout(t);
+  }, [id]);
+  return left <= 0;
 }
 /** O que vai na plaquinha para cada duelista: a inicial, ou mais, se as iniciais forem iguais. */
 export function duelSigns(v: View, ids: string[]): Record<string, string> {

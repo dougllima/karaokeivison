@@ -3,7 +3,7 @@ import { MAX_STAMPS, MODES, NOTE_MAX, REACTIONS, STAMPS, TEAMS, cleanTitle, form
 import type { StageView, View, Vote } from '../../../shared/game.ts';
 import { useCountdown } from '../link.ts';
 import type { Link } from '../link.ts';
-import { Face, Icon, Ranking, Stamps, TeamScore, cx, duelSigns, listNames, nameOf, playerOf, suspense } from '../ui.tsx';
+import { Face, Icon, Ranking, Stamps, TeamScore, cx, duelSigns, listNames, nameOf, playerOf, useRevealed } from '../ui.tsx';
 import type { BackPose } from '../pixel/gente.ts';
 import { Visor } from './Visor.tsx';
 import type { Actor } from './Visor.tsx';
@@ -175,12 +175,7 @@ function Voting({ link, view, stage, mine }: Props) {
 
 function ResultCard({ view, stage, mine }: Props) {
   const r = stage.result!;
-  // O resultado sai primeiro na TV, junto com as plaquinhas.
-  const [open, setOpen] = useState(() => !suspense(view).total);
-  useEffect(() => {
-    const t = setTimeout(() => setOpen(true), suspense(view).total);
-    return () => clearTimeout(t);
-  }, []);
+  const open = useRevealed(view);
   if (!open) return <MyVisor view={view} actor={mine ? { front: 'espera' } : { back: 'baixo' }} text="Olha pra TV!" />;
   const who = mine ? 'você' : listNames(view, stage.singers);
   const sad = r.score !== null && r.score < 5;

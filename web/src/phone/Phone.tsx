@@ -4,7 +4,7 @@ import type { ClientMsg, View } from '../../../shared/game.ts';
 import { Confirm, ModePicker, PeopleAdmin, SettingsForm, Transport } from '../admin.tsx';
 import { useLink, useToasts } from '../link.ts';
 import type { Link } from '../link.ts';
-import { Face, Icon, Ranking, TeamScore, Toasts, cx, listNames, modeName, nameOf, playerOf } from '../ui.tsx';
+import { Face, Icon, Ranking, TeamScore, Toasts, cx, listNames, modeName, nameOf, playerOf, useRevealed } from '../ui.tsx';
 import { LookEditor, LookPreview } from './LookEditor.tsx';
 import { Search } from './Search.tsx';
 import { StageTab } from './StageTab.tsx';
@@ -77,6 +77,7 @@ function Party({ link, view, offline }: { link: Link; view: View; offline: boole
 
   const tabs = TABS.filter(([t]) => t !== 'comando' || me.cohost);
   const current = tab === 'comando' && !me.cohost ? 'palco' : tab;
+  const revealed = useRevealed(view);
   // Na hora de votar o teclado de notas ocupa a tela; as abas voltam depois do voto.
   const mustVote = phase === 'voting' && !onStage && !view.me!.vote && current === 'palco' && !editing;
   return (
@@ -100,8 +101,7 @@ function Party({ link, view, offline }: { link: Link; view: View; offline: boole
         {!editing && current === 'galera' && (
           <>
             <h2>{modeName(view)}</h2>
-            <TeamScore view={view} />
-            <Ranking view={view} />
+            {revealed ? <><TeamScore view={view} /><Ranking view={view} /></> : <p>Somando as placas...</p>}
             <h2>Quem está na festa</h2>
             <ul className="crowd">
               {view.players.map((p) => <li key={p.id} className={cx(!p.online && 'offline')}><Face player={p} /> {p.name}</li>)}
