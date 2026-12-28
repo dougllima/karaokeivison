@@ -7,7 +7,7 @@ import type { Link } from '../link.ts';
 import { Quintal, still } from '../pixel/Quintal.tsx';
 import type { Guest, Star } from '../pixel/Quintal.tsx';
 import type { FrontPose } from '../pixel/gente.ts';
-import { Icon, Ranking, TeamScore, cx, duelSigns, listNames, modeName, nameOf, playerOf, rankValue, stampList } from '../ui.tsx';
+import { Icon, Ranking, TeamScore, cx, duelSigns, listNames, modeName, nameOf, playerOf, rankValue, stampList, suspense } from '../ui.tsx';
 import { Fit, Led, Qr, Vhs, box } from './parts.tsx';
 import type { LedLine } from './parts.tsx';
 import { sfx } from './sfx.ts';
@@ -69,15 +69,17 @@ function JoinPaper({ view }: { view: View }) {
   );
 }
 
-function Scoreboard({ view }: { view: View }) {
+/** Com dois no palco a lousa encolhe, para o braço de quem comemora não tampar os números. */
+function Scoreboard({ view, wait = false }: { view: View; wait?: boolean }) {
+  const w = (view.stage?.singers.length ?? 0) > 1 ? 64 : 78;
   const rows = view.mode === 'times'
     ? TEAMS.map((t, i) => ({ key: t.name, name: t.name, value: view.teams[i]?.value == null ? '–' : formatScore(view.teams[i].value!) }))
     : view.ranking.slice(0, 3).map((r) => ({ key: r.id, name: `${r.place} ${nameOf(view, r.id)}`, value: rankValue(view, r, true) }));
   return (
-    <div className="chalk score" style={box(15, 87, 78, 60)}>
+    <div className="chalk score" style={box(15, 87, w, 60)}>
       <b>Placar</b>
-      {rows.length ? rows.map((r) => <p key={r.key}><Fit w={56} h={14} max={15} min={7} className="left">{r.name}</Fit><span>{r.value}</span></p>)
-        : <Fit w={78} h={40} max={10} className="left">Ninguém pontuou ainda.</Fit>}
+      {wait ? <Fit w={w} h={40} max={10} className="left">Somando as placas...</Fit> : rows.length ? rows.map((r) => <p key={r.key}><Fit w={w - 22} h={14} max={15} min={7} className="left">{r.name}</Fit><span>{r.value}</span></p>)
+        : <Fit w={w} h={40} max={10} className="left">Ninguém pontuou ainda.</Fit>}
     </div>
   );
 }
@@ -265,8 +267,8 @@ const pickLine = (list: string[], id: string) => list[parseInt(id.slice(0, 4), 1
 
 export function ResultScene({ link, view, stage, note }: StageScene) {
   const r = stage.result!;
-  const quick = view.mode === 'livre' || r.votes === 0 || still();
-  const step = Math.min(350, 2400 / Math.max(1, stage.ballots.length));
+  const { step } = suspense(view);
+  const quick = !step || still();
   const [shown, setShown] = useState(quick ? 999 : 0);
   const done = shown > stage.ballots.length;
   useEffect(() => {
@@ -329,7 +331,7 @@ export function ResultScene({ link, view, stage, note }: StageScene) {
         )}
       </Vhs>
       <Led x={178} y={132} w={108} lines={note ? [note] : led} />
-      <Scoreboard view={view} />
+      <Scoreboard view={view} wait={!done} />
     </>
   );
 }

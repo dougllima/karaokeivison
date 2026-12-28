@@ -98,3 +98,13 @@ button.chip, .chip span, .key span { display: flex; align-items: center; justify
 .is-phone .volume input { flex: 1; }
 .is-phone .team { display: grid; grid-template-columns: auto 1fr; line-height: 1; }
 .is-phone .team-value { grid-column: 1 / -1; justify-self: center; margin: 0; }
+.is-phone .ranking li { gap: 0.5rem; }
+.is-phone .rank-value { font-size: 1.05em; }
+
+/* Celular baixo: a votação inteira precisa aparecer sem procurar. */
+@media (max-height: 720px) {
+  .vote .visor canvas { aspect-ratio: 110 / 40; object-fit: cover; object-position: top; }
+  .scores { grid-template-columns: repeat(5, 1fr); gap: 0.6rem 0.5rem; }
+  .scores .btn { padding-inline: 0; }
+  .scores .btn:last-child { grid-column: auto; }
+}

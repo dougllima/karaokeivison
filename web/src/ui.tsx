@@ -7,6 +7,13 @@ export { Face, Icon };
 export const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
 export const playerOf = (v: View, id: string): PublicPlayer | undefined => v.players.find((p) => p.id === id);
 export const nameOf = (v: View, id: string) => playerOf(v, id)?.name ?? 'Alguém';
+/** Ritmo do suspense: uma plaquinha por vez, e no fim o resultado. TV e celular esperam o mesmo tempo. */
+export function suspense(v: View): { step: number; total: number } {
+  const n = v.stage?.ballots.length ?? 0;
+  if (v.mode === 'livre' || !v.stage?.result?.votes) return { step: 0, total: 0 };
+  const step = Math.min(350, 2400 / Math.max(1, n));
+  return { step, total: step * (n + 1) };
+}
 /** O que vai na plaquinha para cada duelista: a inicial, ou mais, se as iniciais forem iguais. */
 export function duelSigns(v: View, ids: string[]): Record<string, string> {
   const names = ids.map((id) => shirtText(nameOf(v, id), playerOf(v, id)?.look ?? { shirt: '' }));

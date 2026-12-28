@@ -23,10 +23,14 @@ No Windows, dá para usar o duplo clique em `festa.cmd`. A tela da TV abre no na
 | Times | Dois times se alternam; o voto de cada time pesa metade |
 | Roleta | Músicas em segredo no pote; sorteia a música e quem canta |
 
+Cada pessoa monta um boneco, que aparece na plateia da TV com o nome nas costas e levanta a plaquinha com a nota que deu. Quem preferir voto secreto liga em Ajustes.
+
 Quem entra primeiro vira ajudante e controla a festa pelo celular (aba Comando).
 
 ## Desenvolvimento
 
 `npm run dev`, `npm test`, `npm run typecheck`. A porta padrão é 3333 (variável `PORT`).
+
+Os cenários em pixel art são gerados por `arte/quintal.py` (Python com Pillow e NumPy); só é preciso rodar para mudar o desenho.
 
 A busca usa `youtubei.js`, que não é oficial e pode quebrar: tente `npm update youtubei.js`. Colar o link do vídeo continua funcionando.

@@ -44,12 +44,9 @@ h1, h2 { line-height: 1; text-wrap: balance; }
 
 /* Teclas de controle remoto */
 .btn { min-height: 2.75rem; padding: 0.35rem 1.1rem 0.45rem; border-radius: 999px; background: var(--key); color: #fff; box-shadow: 0 4px 0 #08080a, inset 0 2px 0 rgb(255 255 255 / 0.18); line-height: 1; }
-.btn:hover:not(:disabled) { background: var(--key-up); }
 .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #08080a, inset 0 2px 0 rgb(255 255 255 / 0.18); }
 .btn.primary { background: var(--amber); color: var(--amber-ink); }
-.btn.primary:hover:not(:disabled) { background: #ffc877; }
 .btn.red, .btn.danger { background: var(--red); }
-.btn.red:hover:not(:disabled), .btn.danger:hover:not(:disabled) { background: #dc3428; }
 .btn.ghost { background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 0.2em; }
 .btn:disabled { opacity: 0.45; }
 .btn.big { min-height: 3.3rem; font-size: 1.25em; }
@@ -72,7 +69,6 @@ h1, h2 { line-height: 1; text-wrap: balance; }
 .modes { display: grid; gap: 0.6rem; counter-reset: mode; }
 .mode { counter-increment: mode; text-align: left; padding: 0.55rem 0.9rem 0.6rem 3rem; position: relative; border-radius: 0.9rem; background: var(--key); box-shadow: 0 4px 0 #08080a, inset 0 2px 0 rgb(255 255 255 / 0.18); }
 .mode::before { content: counter(mode); position: absolute; left: 1.1rem; top: 50%; transform: translateY(-50%); color: var(--amber); font-size: 1.6em; }
-.mode:hover { background: var(--key-up); }
 .mode b { display: block; }
 .mode.on { background: var(--amber); color: var(--amber-ink); }
 .mode.on::before { color: inherit; }
@@ -112,4 +108,12 @@ h1, h2 { line-height: 1; text-wrap: balance; }
 @keyframes rise { from { opacity: 0; transform: translateY(0.8rem); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Só com mouse: no toque, o :hover gruda no último botão apertado. */
+@media (hover: hover) {
+  .btn:hover:not(:disabled, .on) { background: var(--key-up); }
+  .btn.primary:hover:not(:disabled, .on) { background: #ffc877; }
+  .btn.red:hover:not(:disabled, .on), .btn.danger:hover:not(:disabled, .on) { background: #dc3428; }
+  .mode:hover:not(.on) { background: var(--key-up); }
 }

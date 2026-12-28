@@ -118,7 +118,9 @@
 .panel h2 { margin-top: 1rem; font-size: 1.6rem; color: var(--amber); }
 .panel .wifi { display: grid; gap: 0.7rem; }
 .panel .help { list-style: decimal; padding-left: 1.6rem; display: grid; gap: 0.35rem; }
-.is-tv .toasts { bottom: 0.8rem; font-size: 1.6rem; width: 60rem; }
+/* Entre a barra de comandos e o vídeo cabem dois avisos. */
+.is-tv .toasts p:nth-last-child(n + 3) { display: none; }
+.is-tv .toasts { bottom: 6.2rem; font-size: 1.6rem; width: 60rem; }
 .unlock { position: absolute; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; gap: 1.2rem; font-size: 1.6rem; }
 .unlock b { font-size: 4.6rem; }
 .notice { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 1.5rem; text-align: center; padding: 2rem; font-size: 1.8rem; }
