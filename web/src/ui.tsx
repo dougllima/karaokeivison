@@ -1,4 +1,4 @@
-import { MODES, STAMPS, TEAMS, formatScore } from '../../shared/game.ts';
+import { MODES, STAMPS, TEAMS, formatScore, shirtText } from '../../shared/game.ts';
 import type { PublicPlayer, RankRow, View } from '../../shared/game.ts';
 import type { Toast } from './link.ts';
 import { Face, Icon } from './pixel/Pix.tsx';
@@ -7,6 +7,12 @@ export { Face, Icon };
 export const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
 export const playerOf = (v: View, id: string): PublicPlayer | undefined => v.players.find((p) => p.id === id);
 export const nameOf = (v: View, id: string) => playerOf(v, id)?.name ?? 'Alguém';
+/** O que vai na plaquinha para cada duelista: a inicial, ou mais, se as iniciais forem iguais. */
+export function duelSigns(v: View, ids: string[]): Record<string, string> {
+  const names = ids.map((id) => shirtText(nameOf(v, id), playerOf(v, id)?.look ?? { shirt: '' }));
+  const n = [1, 2].find((n) => names[0]?.slice(0, n) !== names[1]?.slice(0, n));
+  return Object.fromEntries(ids.map((id, i) => [id, n && names[i] ? names[i].slice(0, n) : String(i + 1)]));
+}
 export const listNames = (v: View, ids: string[], glue = ' e ') => ids.map((id) => nameOf(v, id)).join(glue);
 export const modeName = (v: View) => MODES[v.mode].name;
 

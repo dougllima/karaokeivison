@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CHALLENGE_BONUS, MODES, TEAMS, cleanTitle, formatScore, shirtText, thumb } from '../../../shared/game.ts';
+import { CHALLENGE_BONUS, MODES, TEAMS, cleanTitle, formatScore, thumb } from '../../../shared/game.ts';
 import type { StageView, View } from '../../../shared/game.ts';
 import { ModePicker } from '../admin.tsx';
 import { useCountdown } from '../link.ts';
@@ -7,7 +7,7 @@ import type { Link } from '../link.ts';
 import { Quintal, still } from '../pixel/Quintal.tsx';
 import type { Guest, Star } from '../pixel/Quintal.tsx';
 import type { FrontPose } from '../pixel/gente.ts';
-import { Icon, Ranking, TeamScore, cx, listNames, modeName, nameOf, playerOf, rankValue, stampList } from '../ui.tsx';
+import { Icon, Ranking, TeamScore, cx, duelSigns, listNames, modeName, nameOf, playerOf, rankValue, stampList } from '../ui.tsx';
 import { Fit, Led, Qr, Vhs, box } from './parts.tsx';
 import type { LedLine } from './parts.tsx';
 import { sfx } from './sfx.ts';
@@ -77,7 +77,7 @@ function Scoreboard({ view }: { view: View }) {
     <div className="chalk score" style={box(15, 87, 78, 60)}>
       <b>Placar</b>
       {rows.length ? rows.map((r) => <p key={r.key}><Fit w={56} h={14} max={15} min={7} className="left">{r.name}</Fit><span>{r.value}</span></p>)
-        : <Fit w={78} h={40} max={10} className="left">Ninguém cantou ainda.</Fit>}
+        : <Fit w={78} h={40} max={10} className="left">Ninguém pontuou ainda.</Fit>}
     </div>
   );
 }
@@ -263,13 +263,6 @@ const VERDICTS: [min: number, title: string, lines: string[]][] = [
 const FREE = ['Isso sim é presença de palco!', 'O churrasco parou pra ver!', 'Bis! Bis! Bis!'];
 const pickLine = (list: string[], id: string) => list[parseInt(id.slice(0, 4), 16) % list.length] ?? list[0];
 
-/** Letra que identifica cada duelista na plaquinha. */
-function duelSigns(view: View, ids: string[]) {
-  const names = ids.map((id) => shirtText(nameOf(view, id), playerOf(view, id)?.look ?? { shirt: '' }));
-  const n = names[0]?.[0] === names[1]?.[0] ? 2 : 1;
-  return Object.fromEntries(ids.map((id, i) => [id, names[i].slice(0, n)]));
-}
-
 export function ResultScene({ link, view, stage, note }: StageScene) {
   const r = stage.result!;
   const quick = view.mode === 'livre' || r.votes === 0 || still();
@@ -298,7 +291,7 @@ export function ResultScene({ link, view, stage, note }: StageScene) {
     return b && i < shown ? (b.pick ? letters[b.pick] : String(b.score)) : undefined;
   };
   const pose = (id: string): FrontPose => {
-    if (!done) return 'espera';
+    if (!done || (!r.votes && !r.applause)) return 'espera';
     if (r.duel) return winner === null ? 'espera' : winner === id ? 'vence' : 'perde';
     return r.score !== null && r.score < 5 ? 'perde' : 'vence';
   };
@@ -364,7 +357,7 @@ export function PodiumScene({ link, view }: Scene) {
       <h1 className="banner" style={box(120, 27, 240, 26)}><Fit w={236} h={26} max={25} min={10}>{title}</Fit></h1>
       {top.map((r, i) => (
         <div key={r.id} className="step" style={box(STEPS[i].x, STEPS[i].y + 7, STEPS[i].w, 44)}>
-          <b>{r.place}º</b>
+          <b>{r.place}</b>
           <Fit w={STEPS[i].w - 4} h={11} max={10} min={6}>{nameOf(view, r.id)}</Fit>
           <span>{view.mode === 'livre' || view.mode === 'duelo' ? rankValue(view, r) : `média ${formatScore(r.value)}`}</span>
         </div>

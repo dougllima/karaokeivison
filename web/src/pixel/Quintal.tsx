@@ -32,12 +32,17 @@ const hash = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0))
 /** Lugar de cada um: uma fila até 11 pessoas, duas acima disso. Quem está atrás vem primeiro. */
 export function seats(n: number, scene: SceneName) {
   const [one, rear, frontRow] = FEET[scene];
-  const rows = n > 11 ? [Math.floor(n / 2), Math.ceil(n / 2)] : [n];
-  const step = Math.min(43, 430 / Math.max(1, rows[rows.length - 1] - 1));
-  return rows.flatMap((count, r) => Array.from({ length: count }, (_, i) => ({
-    x: Math.round(W / 2 - 28 - ((count - 1) * step) / 2 + i * step),
-    y: (rows.length === 1 ? one : r ? frontRow : rear) - 82 + JITTER[i % 11] * (rows.length === 1 ? 1 : 0.5),
-  }))).map((s) => ({ x: s.x, y: Math.round(s.y) }));
+  // Uma fila até onze pessoas; depois, os de trás aparecem nos vãos dos da frente.
+  const front = n > 11 ? Math.ceil(n / 2) : n;
+  const step = Math.min(n > 11 ? 62 : 43, 430 / Math.max(1, front - 1));
+  const shift = n === front ? 0 : n % 2 ? 0 : step / 4;
+  const left = W / 2 - 28 - ((front - 1) * step) / 2 - shift;
+  return Array.from({ length: n }, (_, i) => {
+    const rearRow = i < n - front;
+    const at = rearRow ? i + 0.5 : i - (n - front);
+    const y = (n === front ? one : rearRow ? rear : frontRow) - 82 + JITTER[i % 11] * (n === front ? 1 : 0.5);
+    return { x: Math.round(left + at * step), y: Math.round(y) };
+  });
 }
 
 function shadow(ctx: CanvasRenderingContext2D, cx: number, y: number, r: number) {

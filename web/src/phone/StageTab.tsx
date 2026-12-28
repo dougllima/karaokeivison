@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { MAX_STAMPS, MODES, NOTE_MAX, REACTIONS, STAMPS, TEAMS, cleanTitle, formatScore, shirtText } from '../../../shared/game.ts';
+import { MAX_STAMPS, MODES, NOTE_MAX, REACTIONS, STAMPS, TEAMS, cleanTitle, formatScore } from '../../../shared/game.ts';
 import type { StageView, View, Vote } from '../../../shared/game.ts';
 import { useCountdown } from '../link.ts';
 import type { Link } from '../link.ts';
-import { Face, Icon, Ranking, Stamps, TeamScore, cx, listNames, nameOf, playerOf } from '../ui.tsx';
+import { Face, Icon, Ranking, Stamps, TeamScore, cx, duelSigns, listNames, nameOf, playerOf } from '../ui.tsx';
 import type { BackPose } from '../pixel/gente.ts';
 import { Visor } from './Visor.tsx';
 import type { Actor } from './Visor.tsx';
@@ -133,11 +133,10 @@ function Voting({ link, view, stage, mine }: Props) {
   const toggle = (k: string) => setVote({ ...vote, stamps: stamps.includes(k) ? stamps.filter((x) => x !== k) : [...stamps, k].slice(-MAX_STAMPS) });
   const ready = duel ? !!vote.pick : vote.score !== undefined;
   const same = !!sent && JSON.stringify([sent.score, sent.pick, sent.challenge, sent.stamps ?? []]) === JSON.stringify([vote.score, vote.pick, vote.challenge, stamps]);
-  const pick = vote.pick && playerOf(view, vote.pick);
-  const sign = pick ? shirtText(pick.name, pick.look)[0] : vote.score?.toString();
+  const sign = vote.pick ? duelSigns(view, stage.singers)[vote.pick] : vote.score?.toString();
   return (
     <form className="stack vote" onSubmit={(e) => { e.preventDefault(); link.send({ t: 'vote', vote }); }}>
-      <MyVisor view={view} actor={sign ? { back: 'placa', sign } : { back: 'baixo' }} text={duel ? 'Quem mandou melhor?' : `Quanto vale ${listNames(view, stage.singers)}?`} right={`${left} s`} />
+      <MyVisor view={view} actor={sign ? { back: 'placa', sign } : { back: 'baixo' }} text={duel ? 'Quem mandou melhor?' : stage.singers.length > 1 ? 'Quanto vale a dupla?' : `Quanto vale ${listNames(view, stage.singers)}?`} right={`${left} s`} />
       {duel ? (
         <div className="versus">
           {stage.singers.map((id) => (
@@ -180,7 +179,7 @@ function ResultCard({ view, stage, mine }: Props) {
   const sad = r.score !== null && r.score < 5;
   const text = r.duel
     ? r.duel.winner === null ? 'Empate técnico!' : r.duel.winner === view.me!.id ? 'Você venceu!' : `${nameOf(view, r.duel.winner)} venceu!`
-    : r.score !== null ? `Nota de ${who}` : view.mode === 'livre' ? `Reações para ${who}` : 'Sem nota: ninguém votou';
+    : r.score !== null ? (mine ? 'Sua nota' : `Nota: ${who}`) : view.mode === 'livre' ? `Reações para ${who}` : 'Sem nota: ninguém votou';
   const lost = r.duel ? r.duel.winner !== null && r.duel.winner !== view.me!.id : sad;
   return (
     <>

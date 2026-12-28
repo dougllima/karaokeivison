@@ -49,18 +49,20 @@ summary { cursor: pointer; padding: 0.5rem 0; color: var(--amber); }
 .searchbar { display: flex; gap: 0.6rem; }
 .searchbar input { flex: 1; min-width: 0; }
 .ideas, .partners { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-legend { margin-bottom: 0.5rem; padding: 0; }
+legend { margin-bottom: 0.35rem; padding: 0; }
 .chip input, .key input { position: absolute; opacity: 0; pointer-events: none; }
 button.chip, .chip span, .key span { display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.75rem; padding: 0.2rem 1rem 0.3rem; border-radius: 999px; background: var(--key); color: #fff; box-shadow: 0 4px 0 #08080a, inset 0 2px 0 rgb(255 255 255 / 0.18); cursor: pointer; line-height: 1; }
 .chip .face { width: 1.9rem; height: 1.9rem; }
 .chip :checked + span, .key :checked + span { background: var(--amber); color: var(--amber-ink); transform: translateY(3px); box-shadow: 0 1px 0 #08080a; }
 .chip :focus-visible + span, .key :focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 0.9rem; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 0.9rem; }
+.pair .key span { min-height: 2.6rem; }
 .pair legend { line-height: 1.1; }
 .pair .key span { text-transform: uppercase; text-align: center; }
 .pair.small .key span { font-size: 1.25rem; padding-inline: 0.3rem; }
-.scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem 1rem; }
-.scores .btn { min-height: 3rem; font-size: 2.3rem; }
+.vote { gap: 0.75rem; }
+.scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem 1rem; }
+.scores .btn { min-height: 2.75rem; padding-block: 0 0.15rem; font-size: 2.2rem; }
 .scores .btn:last-child { grid-column: 2; }
 .scores .on { background: var(--amber); color: var(--amber-ink); transform: translateY(3px); box-shadow: 0 1px 0 #08080a; }
 
@@ -94,3 +96,5 @@ button.chip, .chip span, .key span { display: flex; align-items: center; justify
 .is-phone .transport .btn { flex: 1 1 45%; }
 .is-phone .volume { flex-basis: 100%; }
 .is-phone .volume input { flex: 1; }
+.is-phone .team { display: grid; grid-template-columns: auto 1fr; line-height: 1; }
+.is-phone .team-value { grid-column: 1 / -1; justify-self: center; margin: 0; }

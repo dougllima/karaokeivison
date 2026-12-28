@@ -29,7 +29,7 @@ export function Visor({ look, name, actor, text, right, children }: { look: Look
       if (yard.complete && yard.naturalWidth) ctx.drawImage(yard, 0, (t % 4) * H, W, H, 0, 0, W, H);
       const both = actor.back && actor.front;
       if (actor.back) ctx.drawImage(back(look, { pose: actor.back, sign: actor.sign, name: shirtText(name, look), t })!, both ? 0 : 26, actor.sign ? 2 : -4);
-      if (actor.front) ctx.drawImage(front(look, actor.front, t)!, both ? 38 : 17, 0);
+      if (actor.front) ctx.drawImage(front(look, actor.front, t)!, both ? 38 : 17, 5);
     };
     paint.current = draw;
     if (!yard.complete) yard.addEventListener('load', draw, { once: true });

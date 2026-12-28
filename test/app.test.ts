@@ -12,7 +12,13 @@ import { randomLook } from '../shared/game.ts';
 import type { ClientMsg, Mode, ServerMsg, View } from '../shared/game.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'karaoke-'));
-after(() => rmSync(dir, { recursive: true, force: true }));
+// Um teste que falha no meio não pode deixar servidor aberto: o processo nunca terminaria.
+type App = Awaited<ReturnType<typeof createApp>>;
+const open = new Set<App>();
+after(async () => {
+  await Promise.all([...open].map((app) => app.close()));
+  rmSync(dir, { recursive: true, force: true });
+});
 
 const youtube: AppOptions['youtube'] = {
   search: async (q) => {
@@ -21,8 +27,18 @@ const youtube: AppOptions['youtube'] = {
   },
   resolve: async (id) => ({ id, title: `Música ${id}`, author: 'Canal', sec: 100 }),
 };
-const boot = (extra: Partial<AppOptions> = {}) =>
-  createApp({ port: 0, root: dir, youtube, timings: { vote: 600, voteMin: 150, result: 80, applause: 80 }, ...extra });
+// A votação acaba quando todos votam; o prazo folgado só evita falha com a máquina ocupada.
+const TIMINGS = { vote: 8000, voteMin: 150, result: 80, applause: 80 };
+async function boot(extra: Partial<AppOptions> = {}): Promise<App> {
+  const app = await createApp({ port: 0, root: dir, youtube, timings: TIMINGS, ...extra });
+  const close = app.close.bind(app);
+  app.close = async () => {
+    open.delete(app);
+    await close();
+  };
+  open.add(app);
+  return app;
+}
 
 class Bot {
   view: View | null = null;
@@ -62,7 +78,7 @@ class Bot {
     return this.view!.me!.id;
   }
   async until(ok: (v: View) => boolean, what = ok.toString()) {
-    const limit = Date.now() + 3000;
+    const limit = Date.now() + 10_000;
     while (!(this.view && ok(this.view))) {
       if (Date.now() > limit) throw new Error(`esperando ${what}; fase ${this.view?.phase}`);
       await new Promise((r) => setTimeout(r, 5));
@@ -135,7 +151,8 @@ for (const mode of ['livre', 'calouros', 'duelo', 'times', 'roleta'] as Mode[]) 
 
 test('servidor cai no meio da votação e a festa continua de onde parou', async () => {
   const dataFile = join(dir, 'festa.json');
-  const app = await boot({ dataFile });
+  const timings = { ...TIMINGS, vote: 1200 };
+  const app = await boot({ dataFile, timings });
   const tv = await new Bot(app.port).tv();
   const ana = await new Bot(app.port).player('Ana');
   const bia = await new Bot(app.port).player('Bia');
@@ -151,7 +168,7 @@ test('servidor cai no meio da votação e a festa continua de onde parou', async
   await tv.until((v) => v.stage!.voted.length === 1);
   await app.close();
 
-  const again = await boot({ dataFile });
+  const again = await boot({ dataFile, timings });
   const back = new Bot(again.port);
   back.token = ana.token;
   await back.player('ignorado');
