@@ -78,20 +78,20 @@ function AddForm({ link, view, video, done }: { link: Link; view: View; video: V
     done();
   };
   if (view.mode === 'roleta') {
-    return <div className="addform"><p>A roleta decide quem canta. Não conte para ninguém.</p><button className="btn primary big" onClick={add}>Jogar no pote</button></div>;
+    return <div className="addform"><p>A roleta decide quem canta. Não conte para ninguém.</p><button className="btn red big" onClick={add}>Jogar no pote</button></div>;
   }
   return (
     <div className="addform">
       {others.length > 0 && (
         <fieldset className="partners">
           <legend>{duel ? 'Contra quem?' : 'Quem canta?'}</legend>
-          <label className="chip"><input type="radio" name="partner" checked={!partner} onChange={() => setPartner(null)} /><span>{duel ? '🎲 Sorteio' : 'Só eu'}</span></label>
+          <label className="chip"><input type="radio" name="partner" checked={!partner} onChange={() => setPartner(null)} /><span>{duel ? 'Sorteio' : 'Só eu'}</span></label>
           {others.map((p) => (
             <label key={p.id} className="chip"><input type="radio" name="partner" checked={partner === p.id} onChange={() => setPartner(p.id)} /><span><Face player={p} /> {duel ? '' : 'Eu e '}{p.name}</span></label>
           ))}
         </fieldset>
       )}
-      <button className="btn primary big" onClick={add}>{duel ? 'Lançar o duelo' : 'Pôr na fila'}</button>
+      <button className="btn red big" onClick={add}>{duel ? 'Lançar o duelo' : 'Pôr na fila'}</button>
     </div>
   );
 }

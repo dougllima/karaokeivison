@@ -1,52 +1,27 @@
-import type { ReactNode } from 'react';
-import { MODES, STAMPS, TEAMS, formatScore, splitScore } from '../../shared/game.ts';
+import { MODES, STAMPS, TEAMS, formatScore } from '../../shared/game.ts';
 import type { PublicPlayer, RankRow, View } from '../../shared/game.ts';
 import type { Toast } from './link.ts';
+import { Face, Icon } from './pixel/Pix.tsx';
 
+export { Face, Icon };
 export const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
 export const playerOf = (v: View, id: string): PublicPlayer | undefined => v.players.find((p) => p.id === id);
 export const nameOf = (v: View, id: string) => playerOf(v, id)?.name ?? 'Alguém';
 export const listNames = (v: View, ids: string[], glue = ' e ') => ids.map((id) => nameOf(v, id)).join(glue);
+export const modeName = (v: View) => MODES[v.mode].name;
 
-export function Face({ player, className }: { player?: PublicPlayer; className?: string }) {
-  return <span className={cx('face', className)} aria-hidden="true">{player?.emoji ?? '🎤'}</span>;
-}
-
-/** Nota no formato de preço de cartaz: inteiro enorme, decimal no alto. */
-export function Price({ value, className }: { value: number; className?: string }) {
-  const [int, dec] = splitScore(value);
-  return (
-    <span className={cx('price', className)} aria-label={formatScore(value)}>
-      <span aria-hidden="true">{int}</span>
-      <sup aria-hidden="true">,{dec}</sup>
-    </span>
-  );
-}
-
-export function Poster({ tag, className, children }: { tag: ReactNode; className?: string; children: ReactNode }) {
-  return (
-    <section className={cx('poster', className)}>
-      <header className="poster-tag">{tag}</header>
-      <div className="poster-body">{children}</div>
-    </section>
-  );
-}
+export const stampList = (stamps: Record<string, number>) =>
+  Object.entries(stamps).sort((a, b) => b[1] - a[1]).map(([key, n]) => ({ key, n, ...STAMPS[key] }));
 
 export function Stamps({ stamps }: { stamps: Record<string, number> }) {
-  const list = Object.entries(stamps).sort((a, b) => b[1] - a[1]);
+  const list = stampList(stamps);
   if (!list.length) return null;
-  return (
-    <ul className="stamps">
-      {list.map(([key, n]) => (
-        <li key={key}><span aria-hidden="true">{STAMPS[key].emoji}</span> {STAMPS[key].label}{n > 1 && <b> ×{n}</b>}</li>
-      ))}
-    </ul>
-  );
+  return <ul className="stamps">{list.map((s) => <li key={s.key}><Icon id={s.emoji} />{s.label}{s.n > 1 && ` ×${s.n}`}</li>)}</ul>;
 }
 
-export function rankValue(v: View, r: RankRow) {
-  if (v.mode === 'livre') return `${r.value} 👏`;
-  if (v.mode === 'duelo') return `${r.value} ${r.value === 1 ? 'vitória' : 'vitórias'}`;
+export function rankValue(v: View, r: RankRow, short = false) {
+  if (v.mode === 'livre') return short ? String(r.value) : `${r.value} ${r.value === 1 ? 'reação' : 'reações'}`;
+  if (v.mode === 'duelo') return short ? `${r.value} V` : `${r.value} ${r.value === 1 ? 'vitória' : 'vitórias'}`;
   return formatScore(r.value);
 }
 
@@ -76,7 +51,7 @@ export function TeamScore({ view }: { view: View }) {
     <div className="teams">
       {TEAMS.map((team, i) => (
         <div key={team.name} className={cx('team', i === 0 ? a > b && 'leading' : b > a && 'leading')}>
-          <span aria-hidden="true">{team.emoji}</span>
+          <Icon id={team.emoji} />
           <b>{team.name}</b>
           <span className="team-value">{view.teams[i]?.value == null ? '–' : formatScore(view.teams[i].value!)}</span>
         </div>
@@ -92,5 +67,3 @@ export function Toasts({ list }: { list: Toast[] }) {
     </div>
   );
 }
-
-export const modeName = (v: View) => MODES[v.mode].name;

@@ -1,6 +1,6 @@
-import '@fontsource/barlow-semi-condensed/500.css';
-import '@fontsource/barlow-semi-condensed/700.css';
-import '@fontsource/carter-one/400.css';
+import '@fontsource/archivo/latin-900-italic.css';
+import '@fontsource/jersey-10/latin-400.css';
+import '@fontsource/vt323/latin-400.css';
 import { createRoot } from 'react-dom/client';
 import { Link } from './link.ts';
 import { Phone } from './phone/Phone.tsx';

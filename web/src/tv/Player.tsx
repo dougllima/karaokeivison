@@ -38,10 +38,10 @@ function loadApi() {
 
 const ENDED = 0, PLAYING = 1;
 
-interface Props { stage: StageView | null; active: boolean; volume: number; send: (m: ClientMsg) => void }
+interface Props { stage: StageView | null; active: boolean; volume: number; send: (m: ClientMsg) => void; onHint: (text: string | null) => void }
 
 /** Um único player para a festa toda: recriar a cada música perde a permissão de tocar com som. */
-export function Player({ stage, active, volume, send }: Props) {
+export function Player({ stage, active, volume, send, onHint }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
   const current = useRef<string | null>(null);
@@ -144,12 +144,10 @@ export function Player({ stage, active, volume, send }: Props) {
     return () => clearTimeout(t);
   }, [active, playing, paused, stage?.id]);
 
-  return (
-    <div className="screen">
-      <div className="screen-box" ref={box} />
-      {active && (offline || stuck) && (
-        <p className="screen-hint">{offline ? 'Sem acesso ao YouTube. Confira a internet do PC.' : 'Não começou? Clique no vídeo ou pule a música.'}</p>
-      )}
-    </div>
-  );
+  // O aviso vai para o letreiro: nada pode ficar por cima do vídeo.
+  useEffect(() => {
+    onHint(!active ? null : offline ? 'Sem acesso ao YouTube. Confira a internet do PC.' : stuck ? 'Não começou? Clique no vídeo ou pule a música.' : null);
+  }, [active, offline, stuck]);
+
+  return <div className="screen-box" ref={box} />;
 }

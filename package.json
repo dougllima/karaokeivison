@@ -14,8 +14,9 @@
     "test": "node --test \"test/*.test.ts\""
   },
   "dependencies": {
-    "@fontsource/barlow-semi-condensed": "^6.0.1",
-    "@fontsource/carter-one": "^6.0.0",
+    "@fontsource/archivo": "^6.0.1",
+    "@fontsource/jersey-10": "^6.0.0",
+    "@fontsource/vt323": "^6.0.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

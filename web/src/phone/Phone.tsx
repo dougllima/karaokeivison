@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { AVATARS, NAME_MAX, cleanTitle, thumb } from '../../../shared/game.ts';
+import { NAME_MAX, cleanTitle, randomLook, thumb } from '../../../shared/game.ts';
 import type { ClientMsg, View } from '../../../shared/game.ts';
 import { Confirm, ModePicker, PeopleAdmin, SettingsForm, Transport } from '../admin.tsx';
 import { useLink, useToasts } from '../link.ts';
 import type { Link } from '../link.ts';
-import { Face, Ranking, TeamScore, Toasts, cx, listNames, modeName, nameOf, playerOf } from '../ui.tsx';
+import { Face, Icon, Ranking, TeamScore, Toasts, cx, listNames, modeName, nameOf, playerOf } from '../ui.tsx';
+import { LookEditor, LookPreview } from './LookEditor.tsx';
 import { Search } from './Search.tsx';
 import { StageTab } from './StageTab.tsx';
 
 type Tab = 'palco' | 'musicas' | 'fila' | 'galera' | 'comando';
-const TABS: [Tab, string, string][] = [
-  ['palco', 'Palco', '🎤'], ['musicas', 'Cantar', '🔎'], ['fila', 'Fila', '📋'], ['galera', 'Galera', '🏆'], ['comando', 'Comando', '🎛️'],
-];
+const TABS: [Tab, string][] = [['palco', 'Palco'], ['musicas', 'Cantar'], ['fila', 'Fila'], ['galera', 'Galera'], ['comando', 'Comando']];
 
 export function Phone({ link }: { link: Link }) {
   const { view, status } = useLink(link);
@@ -20,45 +19,35 @@ export function Phone({ link }: { link: Link }) {
     <>
       {status === 'kicked' ? (
         <main className="gate">
-          <h1 className="logo">Karaokeivison</h1>
+          <h1 className="brand big">Karaokeivison</h1>
           <p>Você saiu desta festa.</p>
           <button className="btn primary" onClick={() => location.reload()}>Entrar de novo</button>
         </main>
       ) : status === 'stranger' ? <Join link={link} />
         : view?.me ? <Party link={link} view={view} offline={status !== 'open'} />
-        : <main className="gate"><h1 className="logo">Karaokeivison</h1><p>Procurando a festa…</p></main>}
+        : <main className="gate"><h1 className="brand big">Karaokeivison</h1><p>Procurando a festa…</p></main>}
       <Toasts list={toasts} />
     </>
   );
 }
 
-function AvatarPicker({ value, onChange }: { value: string; onChange: (e: string) => void }) {
-  return (
-    <fieldset className="avatars">
-      <legend>Sua cara na TV</legend>
-      {AVATARS.map((a) => (
-        <label key={a}>
-          <input type="radio" name="avatar" checked={a === value} onChange={() => onChange(a)} />
-          <span>{a}</span>
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
 function Join({ link }: { link: Link }) {
   const [name, setName] = useState('');
-  const [emoji, setEmoji] = useState(() => AVATARS[Math.floor(Math.random() * AVATARS.length)]);
+  const [look, setLook] = useState(() => randomLook());
   return (
     <main className="gate">
-      <h1 className="logo">Karaokeivison</h1>
-      <form onSubmit={(e) => { e.preventDefault(); link.send({ t: 'join', name, emoji }); }}>
+      <h1 className="brand big">Karaokeivison</h1>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); link.send({ t: 'join', name, look }); }}>
+        <LookPreview name={name} look={look} onChange={setLook} />
         <label className="field">
           <span>Como te chamam?</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} autoComplete="nickname" placeholder="Nome ou apelido" required />
         </label>
-        <AvatarPicker value={emoji} onChange={setEmoji} />
-        <button className="btn primary big" disabled={!name.trim()}>Entrar na festa</button>
+        <details>
+          <summary>Montar o boneco peça por peça</summary>
+          <LookEditor name={name} look={look} onChange={setLook} />
+        </details>
+        <button className="btn red big send" disabled={!name.trim()}>Entrar na festa</button>
       </form>
       {location.hostname === 'localhost' && <a className="muted" href="/tv">Este é o PC ligado na TV? Abrir a tela da TV</a>}
     </main>
@@ -88,13 +77,16 @@ function Party({ link, view, offline }: { link: Link; view: View; offline: boole
 
   const tabs = TABS.filter(([t]) => t !== 'comando' || me.cohost);
   const current = tab === 'comando' && !me.cohost ? 'palco' : tab;
+  // Na hora de votar o teclado de notas ocupa a tela; as abas voltam depois do voto.
+  const mustVote = phase === 'voting' && !onStage && !view.me!.vote && current === 'palco' && !editing;
   return (
     <div className="phone">
       <header className="top">
-        <span className="logo small">Karaokeivison</span>
-        <button className="me" onClick={() => setEditing(!editing)} aria-expanded={editing} aria-label={`Seu perfil: ${me.name}`}>
-          <Face player={me} /> {me.name}
+        <span className="brand">Karaokeivison</span>
+        <button className="me" onClick={() => setEditing(!editing)} aria-expanded={editing} aria-label={`Seu boneco: ${me.name}`}>
+          <Face player={me} /><span>{me.name}</span>
         </button>
+        <i className={cx('ir', !offline && view.tvOnline && 'on')} aria-hidden="true" />
       </header>
       {offline ? <p className="strip bad">Sem conexão. Voltando para a festa…</p>
         : !view.tvOnline && <p className="strip bad">A TV caiu. Confira o PC.</p>}
@@ -119,13 +111,13 @@ function Party({ link, view, offline }: { link: Link; view: View; offline: boole
         {!editing && current === 'comando' && <Command view={view} send={link.send} />}
       </main>
 
-      <nav className="tabs" aria-label="Seções">
-        {tabs.map(([t, label, icon]) => (
+      {!mustVote && <nav className="tabs" aria-label="Seções">
+        {tabs.map(([t, label]) => (
           <button key={t} aria-current={t === current && !editing ? 'page' : undefined} onClick={() => { setTab(t); setEditing(false); }}>
-            <span aria-hidden="true">{icon}</span>{label}
+            <Icon id={t} />{label}
           </button>
         ))}
-      </nav>
+      </nav>}
     </div>
   );
 }
@@ -133,21 +125,23 @@ function Party({ link, view, offline }: { link: Link; view: View; offline: boole
 function Profile({ link, view, close }: { link: Link; view: View; close: () => void }) {
   const me = playerOf(view, view.me!.id)!;
   const [name, setName] = useState(me.name);
-  const [emoji, setEmoji] = useState(me.emoji);
+  const [look, setLook] = useState(me.look);
   const [onlyWatch, setOnlyWatch] = useState(me.onlyWatch);
   return (
-    <form className="stack" onSubmit={(e) => { e.preventDefault(); link.send({ t: 'profile', name, emoji, onlyWatch }); close(); }}>
-      <h2>Seu perfil</h2>
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); link.send({ t: 'profile', name, look, onlyWatch }); close(); }}>
+      <LookPreview name={name} look={look} onChange={setLook} />
       <label className="field"><span>Nome ou apelido</span>
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} required />
       </label>
-      <AvatarPicker value={emoji} onChange={setEmoji} />
+      <LookEditor name={name} look={look} onChange={setLook} />
       <label className="toggle">
         <input type="checkbox" role="switch" checked={onlyWatch} onChange={(e) => setOnlyWatch(e.target.checked)} />
         <span><b>Só plateia</b><small>A roleta e o duelo nunca vão te sortear.</small></span>
       </label>
-      <button className="btn primary big">Salvar</button>
-      <button type="button" className="btn ghost" onClick={close}>Cancelar</button>
+      <div className="send two">
+        <button type="button" className="btn big" onClick={close}>Cancelar</button>
+        <button className="btn red big">Salvar</button>
+      </div>
     </form>
   );
 }
@@ -175,7 +169,7 @@ function Queue({ view, send, goSearch, admin }: { view: View; send: (m: ClientMs
           </li>
         ))}
       </ol>
-      <button className="btn primary big" onClick={goSearch}>{pot ? 'Jogar música no pote' : 'Escolher música'}</button>
+      <button className="btn red big" onClick={goSearch}>{pot ? 'Jogar música no pote' : 'Escolher música'}</button>
     </div>
   );
 }

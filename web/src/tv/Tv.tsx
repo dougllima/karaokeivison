@@ -4,7 +4,9 @@ import { useLink, useToasts } from '../link.ts';
 import { Transport } from '../admin.tsx';
 import { Toasts, cx, nameOf } from '../ui.tsx';
 import { Player } from './Player.tsx';
-import { Calling, Lobby, PodiumScene, ResultScene, SideColumn, VotingScene } from './scenes.tsx';
+import { box } from './parts.tsx';
+import type { LedLine } from './parts.tsx';
+import { Calling, Lobby, PodiumScene, ResultScene, Singing, VotingScene } from './scenes.tsx';
 import { SettingsPanel } from './SettingsPanel.tsx';
 import { sfx, unlockAudio } from './sfx.ts';
 import type { View } from '../../../shared/game.ts';
@@ -37,6 +39,8 @@ function Notice({ title, text, action }: { title: string; text: string; action?:
 function Show({ link, view }: { link: Link; view: View }) {
   const [unlocked, setUnlocked] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
+  const note = useNote(link, view);
   const { phase, stage } = view;
   const singing = phase === 'singing' && !!stage;
 
@@ -68,26 +72,26 @@ function Show({ link, view }: { link: Link; view: View }) {
     if (phase === 'podium') sfx.good();
   }, [phase, stage?.id]);
 
+  const common = { link, view, note };
   return (
     <div className="tv">
-      <div className={cx('live', !singing && 'off')} inert={!singing}>
-        <Player stage={stage} active={singing && unlocked} volume={view.volume} send={link.send} />
-        {singing && <SideColumn view={view} stage={stage} />}
-      </div>
-      {!singing && (
+      <div className="yard">
         <div className="scene" key={`${phase}-${stage?.id}`}>
-          {phase === 'lobby' && <Lobby link={link} view={view} openSettings={() => setSettings(true)} />}
-          {phase === 'calling' && stage && <Calling view={view} stage={stage} />}
-          {phase === 'voting' && stage && <VotingScene link={link} view={view} stage={stage} />}
-          {phase === 'result' && stage && <ResultScene view={view} stage={stage} />}
-          {phase === 'podium' && <PodiumScene view={view} />}
+          {phase === 'lobby' && <Lobby {...common} openSettings={() => setSettings(true)} />}
+          {phase === 'calling' && stage && <Calling {...common} stage={stage} />}
+          {singing && <Singing {...common} stage={stage} hint={hint} />}
+          {phase === 'voting' && stage && <VotingScene {...common} stage={stage} />}
+          {phase === 'result' && stage && <ResultScene {...common} stage={stage} />}
+          {phase === 'podium' && <PodiumScene {...common} />}
         </div>
-      )}
-      <Crowd link={link} view={view} />
+        <div className={cx('screen', !singing && 'off')} style={box(12, 16, 320, 180)} inert={!singing}>
+          <Player stage={stage} active={singing && unlocked} volume={view.volume} send={link.send} onHint={setHint} />
+        </div>
+      </div>
       <ControlBar link={link} view={view} open={settings} toggle={() => setSettings(!settings)} />
       {settings && <SettingsPanel link={link} view={view} close={() => setSettings(false)} />}
       {view.started && !unlocked && (
-        <button className="unlock"><b>Clique para continuar a festa</b><span>O navegador só libera o som depois de um clique.</span></button>
+        <button className="unlock vhs"><b className="tape">Clique para continuar a festa</b><span>O navegador só libera o som depois de um clique.</span></button>
       )}
     </div>
   );
@@ -122,29 +126,23 @@ function ControlBar({ link, view, open, toggle }: { link: Link; view: View; open
   );
 }
 
-interface Bit { id: number; text: string; x: number }
-
-/** Reações e recados sobem pela coluna direita, sem cobrir o vídeo (regra do player do YouTube). */
-function Crowd({ link, view }: { link: Link; view: View }) {
-  const [bits, setBits] = useState<Bit[]>([]);
-  const [notes, setNotes] = useState<{ id: number; text: string; by: string }[]>([]);
+/** O recado mais novo fica um tempo no letreiro. */
+function useNote(link: Link, view: View): LedLine | null {
+  const [note, setNote] = useState<LedLine | null>(null);
   const names = useRef(view);
   names.current = view;
-  useEffect(() => link.onFx((fx) => {
-    const id = Math.random();
-    if (fx.t === 'react') {
-      setBits((b) => [...b.slice(-40), { id, text: fx.emoji, x: Math.random() * 80 }]);
-      setTimeout(() => setBits((b) => b.filter((x) => x.id !== id)), 3200);
-    }
-    if (fx.t === 'note') {
-      setNotes((n) => [...n.slice(-2), { id, text: fx.text, by: nameOf(names.current, fx.by) }]);
-      setTimeout(() => setNotes((n) => n.filter((x) => x.id !== id)), 9000);
-    }
-  }), [link]);
-  return (
-    <div className="crowd-fx" aria-hidden="true">
-      {bits.map((b) => <span key={b.id} className="bit" style={{ left: `${b.x}%` }}>{b.text}</span>)}
-      <div className="notes">{notes.map((n) => <p key={n.id}><b>{n.by}:</b> {n.text}</p>)}</div>
-    </div>
-  );
+  useEffect(() => {
+    let t = 0;
+    const off = link.onFx((fx) => {
+      if (fx.t !== 'note') return;
+      setNote({ text: `${nameOf(names.current, fx.by)}: "${fx.text}"`, hot: true });
+      clearTimeout(t);
+      t = window.setTimeout(() => setNote(null), 10_000 + fx.text.length * 60);
+    });
+    return () => {
+      clearTimeout(t);
+      off();
+    };
+  }, [link]);
+  return note;
 }

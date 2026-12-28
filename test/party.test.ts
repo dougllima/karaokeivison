@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Party, UserError } from '../server/party.ts';
+import { Party, UserError, emptyParty } from '../server/party.ts';
 import type { Actor } from '../server/party.ts';
-import type { Mode, Vote } from '../shared/game.ts';
+import { LOOK, LOOK_PARTS, randomLook, shirtText } from '../shared/game.ts';
+import type { Look, Mode, Vote } from '../shared/game.ts';
 
 const TV: Actor = { kind: 'tv' };
 const as = (id: string): Actor => ({ kind: 'player', id });
@@ -17,7 +18,7 @@ function setup(names: string[], mode: Mode = 'calouros', challenges = false) {
   party.data.mode = mode;
   const id: Record<string, string> = {};
   for (const name of names) {
-    id[name] = party.join(name, '🎤').id;
+    id[name] = party.join(name).id;
     party.setOnline(id[name], true);
   }
   return { party, id };
@@ -59,7 +60,7 @@ test('quem chega atrasado entra no rodízio sem monopolizar', () => {
   for (const w of ['Ana', 'Bia', 'Ana', 'Bia']) party.add(id[w], video(), null);
   party.handle(TV, { t: 'start' });
   perform(party, () => 5);
-  const caio = party.join('Caio', '🎤').id;
+  const caio = party.join('Caio').id;
   for (let i = 0; i < 3; i++) party.add(caio, video(), null);
   const names = party.orderedQueue().map((e) => party.nameOf(e.by));
   assert.equal(names[0], 'Caio');
@@ -132,9 +133,9 @@ test('voto fica escondido até o resultado e anônimo quando secreto', () => {
   assert.equal(seen.me!.vote, null);
   assert.deepEqual(seen.stage!.voted, [id.Bia]);
   vote(party, id.Caio, { score: 10 });
-  assert.ok(party.view(TV).stage!.ballots.every((b) => !('by' in b)));
-  party.handle(TV, { t: 'settings', patch: { secretVotes: false } });
   assert.ok(party.view(TV).stage!.ballots.every((b) => b.by));
+  party.handle(TV, { t: 'settings', patch: { secretVotes: true } });
+  assert.ok(party.view(TV).stage!.ballots.every((b) => !('by' in b)));
 });
 
 test('nenhuma tela recebe o token de outra pessoa', () => {
@@ -261,7 +262,7 @@ test('roleta: pote secreto, vítima não é quem sugeriu, e arregar sorteia outr
 
 test('só plateia nunca é sorteado', () => {
   const { party, id } = setup(['Ana', 'Bia', 'Caio'], 'roleta');
-  party.handle(as(id.Bia), { t: 'profile', name: 'Bia', emoji: '🎤', onlyWatch: true });
+  party.handle(as(id.Bia), { t: 'profile', name: 'Bia', look: party.data.players[1].look, onlyWatch: true });
   party.handle(TV, { t: 'start' });
   for (let i = 0; i < 20; i++) {
     party.add(id.Ana, video(), null);
@@ -349,9 +350,40 @@ test('troca de modo durante a música é recusada; na chamada, devolve à fila',
 
 test('nomes: limpa, limita e não repete', () => {
   const { party, id } = setup(['Ana']);
-  assert.throws(() => party.join('  ', '🎤'), UserError);
-  assert.throws(() => party.join('ANA', '🎤'), UserError);
-  const p = party.join('  Zé\n\u202e  da   Churrasqueira Quente ', 'x');
+  assert.throws(() => party.join('  '), UserError);
+  assert.throws(() => party.join('ANA'), UserError);
+  const p = party.join('  Zé\n\u202e  da   Churrasqueira Quente ');
   assert.ok(party.nameOf(p.id).length <= 16 && !/[\n\u202e]/.test(party.nameOf(p.id)));
-  party.handle(as(id.Ana), { t: 'profile', name: 'Ana', emoji: '🍺', onlyWatch: false });
+  party.handle(as(id.Ana), { t: 'profile', name: 'Ana', look: party.data.players[0].look, onlyWatch: false });
+});
+
+test('boneco: guarda o que foi escolhido e troca peça inventada por uma que existe', () => {
+  const { party } = setup([]);
+  const look: Look = { ...randomLook(() => 0.4), hair: 5, shirt: 'zé 10!' };
+  const { id } = party.join('José', look);
+  assert.deepEqual(party.view(TV).players[0].look, { ...look, shirt: 'ZÉ 10' });
+  party.handle(as(id), { t: 'profile', name: 'José', look: { ...look, hair: 99, top: -1, skin: 'x' } as unknown as Look, onlyWatch: false });
+  const now = party.view(TV).players[0].look;
+  for (const part of LOOK_PARTS) assert.ok(Number.isInteger(now[part]) && LOOK[part][now[part]] !== undefined, part);
+});
+
+test('festa salva antes dos bonecos ganha um para cada pessoa', () => {
+  const { party } = setup(['Ana', 'Bia']);
+  const data = structuredClone(party.data);
+  for (const p of data.players) delete (p as Partial<typeof p>).look;
+  const [a, b] = new Party({ data }).view(TV).players;
+  assert.ok(LOOK_PARTS.every((part) => LOOK[part][a.look[part]] !== undefined));
+  assert.notDeepEqual(a.look, b.look);
+});
+
+test('nome na camisa: apelido escolhido ou começo do nome', () => {
+  assert.equal(shirtText('Dona Cida', { shirt: '' }), 'CIDA');
+  assert.equal(shirtText('Wellington Júnior', { shirt: '' }), 'WELLI');
+  assert.equal(shirtText('Tião', { shirt: '' }), 'TIÃO');
+  assert.equal(shirtText('Wellington', { shirt: 'TON' }), 'TON');
+  assert.equal(shirtText('Tia', { shirt: '' }), 'TIA');
+});
+
+test('festa nova mostra quem deu cada nota, já que a plateia levanta a própria placa', () => {
+  assert.equal(emptyParty().settings.secretVotes, false);
 });

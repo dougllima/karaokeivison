@@ -178,7 +178,7 @@ export async function createApp(opts: AppOptions) {
     }
     if (msg.t === 'join') {
       if (c.actor) return;
-      const { id, token } = party.join(msg.name, msg.emoji);
+      const { id, token } = party.join(msg.name, msg.look);
       send(c, { t: 'token', token });
       return attach(c, id);
     }

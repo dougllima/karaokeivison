@@ -2,10 +2,10 @@
 // quem usa passa o tempo em `tick(now)` e as mensagens em `handle(...)`.
 import { randomBytes } from 'node:crypto';
 import {
-  AVATARS, CHALLENGE_BONUS, CHALLENGES, MAX_STAMPS, MODES, NAME_MAX, REACTIONS, STAMPS, formatScore,
+  CHALLENGE_BONUS, CHALLENGES, LOOK, LOOK_PARTS, MAX_STAMPS, MODES, NAME_MAX, REACTIONS, STAMPS, cleanShirt, formatScore,
 } from '../shared/game.ts';
 import type {
-  Award, ClientMsg, Entry, Mode, Phase, RankRow, Result, Settings, StageView, Video, View, Vote, Wifi,
+  Award, ClientMsg, Entry, Look, Mode, Phase, RankRow, Result, Settings, StageView, Video, View, Vote, Wifi,
 } from '../shared/game.ts';
 
 /** Erro que pode ser mostrado para quem tocou no botão. */
@@ -28,7 +28,7 @@ interface Player {
   id: string;
   token: string;
   name: string;
-  emoji: string;
+  look: Look;
   cohost: boolean;
   onlyWatch: boolean;
   team: 0 | 1;
@@ -89,7 +89,7 @@ export function emptyParty(): PartyData {
   return {
     version: 1, savedAt: 0, players: [], queue: [], history: [], last: {}, seq: 0,
     mode: 'calouros',
-    settings: { challenges: true, secretVotes: true, fairQueue: true, notes: true, maxPerPerson: 3 },
+    settings: { challenges: true, secretVotes: false, fairQueue: true, notes: true, maxPerPerson: 3 },
     started: false, phase: 'lobby', stage: null, deadline: null, volume: 80, blocked: [], ip: null, wifi: null,
   };
 }
@@ -99,6 +99,19 @@ const avg = (list: number[]) => (list.length ? list.reduce((a, b) => a + b, 0) /
 const cleanText = (value: unknown, max: number) =>
   Array.from(String(value ?? '').replace(/[\p{Cc}\p{Cf}]/gu, (c) => (c === '\u200d' ? c : ' ')).replace(/\s+/g, ' ').trim())
     .slice(0, max).join('').trim();
+
+/** Aceita só peças que existem. O que faltar sai do id, para cada um continuar com uma cara própria. */
+export function cleanLook(raw: Partial<Look> | null | undefined, id: string): Look {
+  let seed = [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const look = { shirt: cleanShirt(raw?.shirt) } as Look;
+  for (const part of LOOK_PARTS) {
+    seed = (seed * 16807 + 11) % 2147483647;
+    const value = raw?.[part];
+    const known = typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < LOOK[part].length;
+    look[part] = known ? value : seed % LOOK[part].length;
+  }
+  return look;
+}
 
 export class Party {
   data: PartyData;
@@ -112,6 +125,8 @@ export class Party {
 
   constructor(opts: { data?: PartyData; timings?: Partial<Timings>; rng?: () => number } = {}) {
     this.data = opts.data ?? emptyParty();
+    // Festa salva antes de existirem os bonecos.
+    for (const p of this.data.players) p.look = cleanLook(p.look, p.id);
     this.timings = { ...TIMINGS, ...opts.timings };
     this.rng = opts.rng ?? Math.random;
   }
@@ -139,10 +154,11 @@ export class Party {
     return actor.kind === 'tv' || this.player(actor.id).cohost;
   }
 
-  join(name: string, emoji: string): { id: string; token: string } {
+  join(name: string, look?: Partial<Look>): { id: string; token: string } {
     if (this.people.length >= 60) throw new UserError('A festa está lotada.');
+    const id = uid();
     const player: Player = {
-      id: uid(), token: uid(16), name: this.freeName(name), emoji: AVATARS.includes(emoji) ? emoji : AVATARS[0],
+      id, token: uid(16), name: this.freeName(name), look: cleanLook(look, id),
       // Quem chega primeiro costuma ser o dono da casa, longe do PC.
       cohost: this.people.length === 0,
       onlyWatch: false, team: this.smallestTeam(), lastSeen: this.now, gone: false, reactions: 0, refusals: 0,
@@ -466,7 +482,7 @@ export class Party {
       case 'profile': {
         if (!me) return;
         me.name = this.freeName(msg.name, me.id);
-        if (AVATARS.includes(msg.emoji)) me.emoji = msg.emoji;
+        me.look = cleanLook({ ...me.look, ...msg.look }, me.id);
         me.onlyWatch = !!msg.onlyWatch;
         return;
       }
@@ -728,7 +744,7 @@ export class Party {
       now: this.now, phase: d.phase, mode: d.mode, settings: d.settings, started: d.started, tvOnline: this.tvOnline,
       volume: d.volume, deadline: d.deadline,
       players: this.people.map((p) => ({
-        id: p.id, name: p.name, emoji: p.emoji, cohost: p.cohost, onlyWatch: p.onlyWatch, team: p.team, online: this.online.has(p.id),
+        id: p.id, name: p.name, look: p.look, cohost: p.cohost, onlyWatch: p.onlyWatch, team: p.team, online: this.online.has(p.id),
       })),
       queue: d.mode === 'roleta' ? ordered.filter((e) => e.by === meId) : ordered,
       queueSize: ordered.length,

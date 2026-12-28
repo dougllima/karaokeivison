@@ -8,6 +8,7 @@ import { createApp } from '../server/app.ts';
 import type { AppOptions } from '../server/app.ts';
 import { UserError } from '../server/party.ts';
 import { idFromLink } from '../server/youtube.ts';
+import { randomLook } from '../shared/game.ts';
 import type { ClientMsg, Mode, ServerMsg, View } from '../shared/game.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'karaoke-'));
@@ -50,7 +51,7 @@ class Bot {
   }
   async player(name: string) {
     await this.open({ t: 'hello', role: 'player', token: this.token });
-    if (!this.token) this.send({ t: 'join', name, emoji: '🎤' });
+    if (!this.token) this.send({ t: 'join', name, look: randomLook() });
     await this.until((v) => !!v.me);
     return this;
   }

@@ -48,11 +48,39 @@ export const MAX_STAMPS = 2;
 
 export const REACTIONS = ['👏', '🔥', '😂', '❤️', '🤘', '😭', '🍺', '🐐'];
 
-export const AVATARS = [
-  '🎤', '🥩', '🍺', '🌶️', '🧀', '🍗', '🌽', '🍍', '🧄', '🥑',
-  '🐔', '🐷', '🐮', '🦜', '🐊', '🦥', '🐸', '🦄', '👽', '🤠',
-  '😎', '🤡', '👑', '💃',
-];
+/** O boneco de cada convidado. Cada parte guarda a posição na lista; o desenho fica em web/src/pixel/gente.ts. */
+export const LOOK = {
+  skin: ['#f0b48c', '#d9925f', '#b06a40', '#80482c', '#5c3324'],
+  hair: ['Curto', 'Raspado', 'Careca', 'Longo', 'Cacheado', 'Black', 'Coque', 'Rabo de cavalo', 'Tranças', 'Boné', 'Chapéu'],
+  hairColor: ['#2a1c1c', '#4a2a1c', '#7a4a26', '#b3482a', '#d9a441', '#8e8580', '#d9d2cc', '#c2478f', '#2f7fb0'],
+  face: ['Nada', 'Barba', 'Bigode', 'Óculos', 'Óculos escuros', 'Batom e brinco'],
+  top: ['#c43d2c', '#e2703a', '#d99a22', '#4f8a48', '#2f9384', '#3d7fa8', '#5673b8', '#7d3f7a', '#d9527a', '#f0e2c0', '#3a3a4c'],
+  print: ['Lisa', 'Listrada', 'Florida'],
+  bottom: ['Bermuda', 'Chinelo', 'Calça', 'Saia'],
+  bottomColor: ['#3f5a8a', '#355a7c', '#6a4b34', '#2f4a44', '#e9dfc8', '#e8b23c', '#c4513a', '#3a3a4c'],
+  build: ['Normal', 'Forte', 'Alto', 'Baixo'],
+} as const;
+export type LookPart = keyof typeof LOOK;
+/** "shirt" é o que vai escrito nas costas; vazio usa o nome. */
+export type Look = Record<LookPart, number> & { shirt: string };
+export const LOOK_PARTS = Object.keys(LOOK) as LookPart[];
+export const SHIRT_MAX = 5;
+
+/** O que cabe nas costas da camisa: letras e números, em maiúsculas. */
+export const cleanShirt = (raw: unknown) =>
+  Array.from(String(raw ?? '').normalize('NFC').toUpperCase().replace(/[^0-9A-ZÀ-ÖÙ-Ý ]/g, '')).slice(0, SHIRT_MAX).join('').trim();
+
+const TITLES = /^(tio|tia|dona|seu|dr|dra|vo|vó|vô)\.?\s+(?=\S)/i;
+/** Nome na camisa: o escolhido ou o começo do nome, sem "Dona", "Tio"... */
+export function shirtText(name: string, look: Pick<Look, 'shirt'>) {
+  return look.shirt || cleanShirt(name.trim().replace(TITLES, '').split(/\s+/)[0]) || cleanShirt(name);
+}
+
+export function randomLook(rng: () => number = Math.random): Look {
+  const look = { shirt: '' } as Look;
+  for (const part of LOOK_PARTS) look[part] = Math.floor(rng() * LOOK[part].length) % LOOK[part].length;
+  return look;
+}
 
 export const CHALLENGES = [
   'Cantar como se fosse ópera',
@@ -128,7 +156,7 @@ export interface Result {
 export interface PublicPlayer {
   id: string;
   name: string;
-  emoji: string;
+  look: Look;
   cohost: boolean;
   onlyWatch: boolean;
   team: 0 | 1;
@@ -198,8 +226,8 @@ export type ClientMsg =
   | { t: 'hello'; role: 'player'; token: string | null }
   | { t: 'hello'; role: 'tv'; key: string | null }
   | { t: 'ping' }
-  | { t: 'join'; name: string; emoji: string }
-  | { t: 'profile'; name: string; emoji: string; onlyWatch: boolean }
+  | { t: 'join'; name: string; look: Look }
+  | { t: 'profile'; name: string; look: Look; onlyWatch: boolean }
   | { t: 'add'; videoId: string; partner: string | null }
   | { t: 'remove'; entryId: string }
   | { t: 'react'; emoji: string }
@@ -243,13 +271,7 @@ export type ServerMsg =
 
 export const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 
-/** 9.42 vira ["9", "4"], para a etiqueta de preço. */
-export function splitScore(score: number): [string, string] {
-  const [int, dec] = score.toFixed(1).split('.');
-  return [int, dec];
-}
-
-export const formatScore = (score: number) => splitScore(score).join(',');
+export const formatScore = (score: number) => score.toFixed(1).replace('.', ',');
 
 export function formatSec(sec: number) {
   return sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '';

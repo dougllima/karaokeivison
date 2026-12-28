@@ -146,7 +146,7 @@ def nota(t):
     fumaca(s,440,40,t); churrasqueira(s,392,44,t)
     quadro(s,8,82,92,70); mesa(s,4,146); palco(s,104,176,258)
     tx,ty,ry=tv(s,168,24,176,99,16,t,176); led(s,tx,ry,176,t); caixa(s,340,116,t) if 0 else None
-    s.lampada(tx+88,ty+50,170,(.35,.50,.78),.75); s.lampada(134,120,62,(.62,.56,.42),1.0,86); sombra(s,134,178,24)
+    s.lampada(tx+88,ty+50,170,(.35,.50,.78),.75); s.lampada(134,120,62,(.62,.56,.42),1.0,86)
     sombra(s,384,196,18); s.cola(churrasqueiro(t),352,110); sombra(s,424,205,16); s.cola(caramelo(t),404,166); 
     varal(s,4,11,t); return s.acende()
 def led(s,x,y,w,t):
@@ -155,7 +155,7 @@ def led(s,x,y,w,t):
 def palco_(t):
     s=Cena(9); ceu(s,64,(420,30)); casas(s,64); arvore(s,382,-26,1.0,8); muro(s,64,196); chao(s,196)
     palco(s,330,206,152); tx,ty,ry=tv(s,6,10,320,180,19,t,None); led(s,tx,ry,320,t)
-    placa(s,346,20,126,46); quadro(s,346,74,126,42); s.lampada(tx+160,ty+90,300,(.30,.46,.74),.8,190); s.lampada(376,160,64,(.62,.56,.42),1.0,84); sombra(s,376,208,24)
+    placa(s,346,20,126,46); quadro(s,346,74,126,42); s.lampada(tx+160,ty+90,300,(.30,.46,.74),.8,190); s.lampada(376,160,64,(.62,.56,.42),1.0,84)
     s.rect(415,121,60,73,'#24141a'); s.brilho(416,122,58,71,'#fbf4e2'); s.brilho(440,119,10,4,'#e8c46a')
     isopor(s,14,218); mesa(s,206,213); sombra(s,432,262,16); s.cola(caramelo(t),412,222); varal(s,0,7,t); return s.acende()
 def fone(t):

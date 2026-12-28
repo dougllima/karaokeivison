@@ -1,9 +1,12 @@
-import { useState } from 'react';
-import { MAX_STAMPS, MODES, NOTE_MAX, REACTIONS, STAMPS, TEAMS, cleanTitle, formatScore } from '../../../shared/game.ts';
+import { useEffect, useRef, useState } from 'react';
+import { MAX_STAMPS, MODES, NOTE_MAX, REACTIONS, STAMPS, TEAMS, cleanTitle, formatScore, shirtText } from '../../../shared/game.ts';
 import type { StageView, View, Vote } from '../../../shared/game.ts';
 import { useCountdown } from '../link.ts';
 import type { Link } from '../link.ts';
-import { Face, Poster, Price, Ranking, Stamps, TeamScore, cx, listNames, nameOf, playerOf } from '../ui.tsx';
+import { Face, Icon, Ranking, Stamps, TeamScore, cx, listNames, nameOf, playerOf } from '../ui.tsx';
+import type { BackPose } from '../pixel/gente.ts';
+import { Visor } from './Visor.tsx';
+import type { Actor } from './Visor.tsx';
 
 interface Props { link: Link; view: View; stage: StageView; mine: boolean }
 
@@ -23,19 +26,22 @@ export function StageTab({ link, view, goSearch }: { link: Link; view: View; goS
   );
 }
 
+function MyVisor({ view, ...rest }: { view: View; actor: Actor; text: string; right?: string }) {
+  const me = playerOf(view, view.me!.id)!;
+  return <Visor look={me.look} name={me.name} {...rest} />;
+}
+
 function Lobby({ view, goSearch }: { view: View; goSearch: () => void }) {
   const me = playerOf(view, view.me!.id)!;
   const pot = view.mode === 'roleta';
   return (
     <div className="stack">
-      <Poster tag={MODES[view.mode].name}>
-        <p className="lead">{MODES[view.mode].how}</p>
-        {view.mode === 'times' && <p>Você é do time <b>{TEAMS[me.team].emoji} {TEAMS[me.team].name}</b>.</p>}
-        <button className="btn red big" onClick={goSearch}>{pot ? 'Jogar música no pote' : 'Escolher música'}</button>
-      </Poster>
-      <p className="muted center">
-        {!view.started ? 'A festa começa quando derem o play na TV ou no celular de um ajudante.' : view.queueSize ? 'Já já alguém é chamado.' : 'O palco está livre.'}
-      </p>
+      <MyVisor view={view} actor={{ back: 'copo' }} text={!view.started ? 'Esperando começar' : view.queueSize ? 'Já já alguém é chamado' : 'O palco está livre'} />
+      <h2>{MODES[view.mode].name}</h2>
+      <p>{MODES[view.mode].how}</p>
+      {view.mode === 'times' && <p className="with-icon"><Icon id={TEAMS[me.team].emoji} />Você é do time {TEAMS[me.team].name}.</p>}
+      <button className="btn red big" onClick={goSearch}>{pot ? 'Jogar música no pote' : 'Escolher música'}</button>
+      {!view.started && <p className="muted center">A festa começa quando derem o play na TV ou no celular de um ajudante.</p>}
     </div>
   );
 }
@@ -43,16 +49,15 @@ function Lobby({ view, goSearch }: { view: View; goSearch: () => void }) {
 function Calling({ link, view, stage, mine }: Props) {
   const vote = view.me!.challengeVote;
   const duel = view.mode === 'duelo' && stage.singers.length > 1;
+  const rivals = listNames(view, stage.singers.filter((s) => s !== view.me!.id));
   return (
     <>
-      <Poster tag={mine ? 'É a sua vez!' : 'Vai ao palco'}>
-        <p className="big-name">{mine ? (duel ? `Você × ${listNames(view, stage.singers.filter((s) => s !== view.me!.id))}` : 'Corre pro palco') : listNames(view, stage.singers, duel ? ' × ' : ' e ')}</p>
-        <p className="lead">{cleanTitle(stage.video.title)}</p>
-        {mine && <>
-          <button className="btn red big" onClick={() => link.send({ t: 'ready' })}>Tô pronto, solta o som</button>
-          <button className="btn ghost ink" onClick={() => link.send({ t: 'pass' })}>{view.mode === 'roleta' ? 'Arregar' : 'Passar a vez'}</button>
-        </>}
-      </Poster>
+      <MyVisor view={view} actor={mine ? { front: 'vence' } : { back: 'palma' }} text={mine ? (duel ? `Você × ${rivals}` : 'É a sua vez!') : `Vai: ${listNames(view, stage.singers, duel ? ' × ' : ' e ')}`} />
+      <p className="song">{cleanTitle(stage.video.title)}</p>
+      {mine && <>
+        <button className="btn red big" onClick={() => link.send({ t: 'ready' })}>Tô pronto, solta o som</button>
+        <button className="btn" onClick={() => link.send({ t: 'pass' })}>{view.mode === 'roleta' ? 'Arregar' : 'Passar a vez'}</button>
+      </>}
       {stage.options.length > 0 && (
         <section className="stack">
           <h2>{mine ? 'A plateia está escolhendo seu desafio' : 'Escolha o desafio'}</h2>
@@ -67,31 +72,41 @@ function Calling({ link, view, stage, mine }: Props) {
   );
 }
 
+const POSE: Record<string, BackPose> = { '👏': 'palma', '🍺': 'copo', '😭': 'baixo' };
+const REACTION_NAMES: Record<string, string> = { '👏': 'Palmas', '🔥': 'Fogo', '😂': 'Risada', '❤️': 'Coração', '🤘': 'Rock', '😭': 'Choro', '🍺': 'Brinde', '🐐': 'Bode' };
+
 function Singing({ link, view, stage, mine }: Props) {
   const [note, setNote] = useState('');
+  const [pose, setPose] = useState<BackPose>('baixo');
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const duel = view.mode === 'duelo' && stage.singers.length > 1;
+  const react = (emoji: string) => {
+    link.send({ t: 'react', emoji });
+    setPose(POSE[emoji] ?? 'festa');
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setPose('baixo'), 2400);
+  };
+  const turn = duel ? stage.singers[stage.turn] : null;
   return (
     <>
-      <div className="now">
-        <Face player={playerOf(view, stage.singers[0])} />
-        <span className="grow"><b>{listNames(view, stage.singers, duel ? ' × ' : ' e ')}</b><small>{cleanTitle(stage.video.title)}</small></span>
-      </div>
-      {duel && <p className="strip">Vez de {nameOf(view, stage.singers[stage.turn])}</p>}
+      <MyVisor view={view} actor={mine ? { front: turn && turn !== view.me!.id ? 'espera' : 'canta' } : { back: pose }}
+        text={duel ? `Vez de ${turn === view.me!.id ? 'você' : nameOf(view, turn!)}` : mine ? 'Solta a voz!' : `No palco: ${listNames(view, stage.singers)}`} />
+      <p className="song">{cleanTitle(stage.video.title)}</p>
       {stage.challenge && <p className="strip">Desafio: {stage.challenge}</p>}
       {mine ? (
-        <Poster tag="Você está no palco">
-          <p className="big-name">Arrasa!</p>
+        <>
           <p>A música acaba sozinha. Se ficou só o instrumental, encerre por aqui.</p>
           <button className="btn red big" onClick={() => link.send({ t: 'finish' })}>Terminei de cantar</button>
-        </Poster>
+        </>
       ) : (
         <>
           <div className="reactions" role="group" aria-label="Mandar reação para a TV">
-            {REACTIONS.map((r) => <button key={r} onClick={() => link.send({ t: 'react', emoji: r })}>{r}</button>)}
+            {REACTIONS.map((r) => <button key={r} aria-label={REACTION_NAMES[r]} onClick={() => react(r)}><Icon id={r} /></button>)}
           </div>
           {view.settings.notes && (
             <form className="searchbar" onSubmit={(e) => { e.preventDefault(); link.send({ t: 'note', text: note }); setNote(''); }}>
-              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={NOTE_MAX} placeholder="Recado na TV" aria-label="Recado na TV" />
+              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={NOTE_MAX} placeholder="Recado no letreiro" aria-label="Recado no letreiro" />
               <button className="btn primary" disabled={!note.trim()}>Mandar</button>
             </form>
           )}
@@ -107,10 +122,10 @@ function Voting({ link, view, stage, mine }: Props) {
   const left = useCountdown(link, view.deadline);
   if (mine) {
     return (
-      <Poster tag={`Votação: ${left}s`}>
-        <p className="big-name">Agora é com eles</p>
-        <p className="lead">{stage.voted.length} de {stage.voters} já votaram.</p>
-      </Poster>
+      <>
+        <MyVisor view={view} actor={{ front: 'espera' }} text="Agora é com eles" right={`${left} s`} />
+        <p className="center">{stage.voted.length} de {stage.voters} já votaram.</p>
+      </>
     );
   }
   const duel = view.mode === 'duelo';
@@ -118,9 +133,11 @@ function Voting({ link, view, stage, mine }: Props) {
   const toggle = (k: string) => setVote({ ...vote, stamps: stamps.includes(k) ? stamps.filter((x) => x !== k) : [...stamps, k].slice(-MAX_STAMPS) });
   const ready = duel ? !!vote.pick : vote.score !== undefined;
   const same = !!sent && JSON.stringify([sent.score, sent.pick, sent.challenge, sent.stamps ?? []]) === JSON.stringify([vote.score, vote.pick, vote.challenge, stamps]);
+  const pick = vote.pick && playerOf(view, vote.pick);
+  const sign = pick ? shirtText(pick.name, pick.look)[0] : vote.score?.toString();
   return (
-    <form className="stack" onSubmit={(e) => { e.preventDefault(); link.send({ t: 'vote', vote }); }}>
-      <h2 className="spread">{duel ? 'Quem mandou melhor?' : `Quanto vale ${listNames(view, stage.singers)}?`} <span className="clock">{left}s</span></h2>
+    <form className="stack vote" onSubmit={(e) => { e.preventDefault(); link.send({ t: 'vote', vote }); }}>
+      <MyVisor view={view} actor={sign ? { back: 'placa', sign } : { back: 'baixo' }} text={duel ? 'Quem mandou melhor?' : `Quanto vale ${listNames(view, stage.singers)}?`} right={`${left} s`} />
       {duel ? (
         <div className="versus">
           {stage.singers.map((id) => (
@@ -132,44 +149,44 @@ function Voting({ link, view, stage, mine }: Props) {
       ) : (
         <div className="scores" role="group" aria-label="Nota">
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-            <button type="button" key={n} className={cx(vote.score === n && 'on')} aria-pressed={vote.score === n} onClick={() => setVote({ ...vote, score: n })}>{n}</button>
+            <button type="button" key={n} className={cx('btn', vote.score === n && 'on')} aria-pressed={vote.score === n} onClick={() => setVote({ ...vote, score: n })}>{n}</button>
           ))}
         </div>
       )}
       {stage.challenge && !duel && (
-        <fieldset className="partners">
-          <legend>Cumpriu o desafio? <small>{stage.challenge}</small></legend>
+        <fieldset className="pair">
+          <legend>{stage.challenge}: cumpriu?</legend>
           {[true, false].map((yes) => (
-            <label key={String(yes)} className="chip"><input type="radio" name="challenge" checked={vote.challenge === yes} onChange={() => setVote({ ...vote, challenge: yes })} /><span>{yes ? 'Cumpriu' : 'Fugiu'}</span></label>
+            <label key={String(yes)} className="key"><input type="radio" name="challenge" checked={vote.challenge === yes} onChange={() => setVote({ ...vote, challenge: yes })} /><span>{yes ? 'Sim' : 'Não'}</span></label>
           ))}
         </fieldset>
       )}
       {!duel && (
-        <fieldset className="partners">
+        <fieldset className="pair small">
           <legend>Até {MAX_STAMPS} selos, se merecer</legend>
           {Object.entries(STAMPS).map(([k, s]) => (
-            <label key={k} className="chip"><input type="checkbox" checked={stamps.includes(k)} onChange={() => toggle(k)} /><span>{s.emoji} {s.label}</span></label>
+            <label key={k} className="key"><input type="checkbox" checked={stamps.includes(k)} onChange={() => toggle(k)} /><span>{s.label}</span></label>
           ))}
         </fieldset>
       )}
-      <button className="btn primary big" disabled={!ready || same}>{same ? 'Voto enviado' : sent ? 'Mudar o voto' : 'Votar'}</button>
+      <button className="btn red big send" disabled={!ready || same}>{same ? 'Placa levantada' : sent ? 'Trocar a placa' : 'Levantar placa'}</button>
     </form>
   );
 }
 
 function ResultCard({ view, stage, mine }: Props) {
   const r = stage.result!;
-  const who = mine ? 'Você' : listNames(view, stage.singers);
+  const who = mine ? 'você' : listNames(view, stage.singers);
+  const sad = r.score !== null && r.score < 5;
+  const text = r.duel
+    ? r.duel.winner === null ? 'Empate técnico!' : r.duel.winner === view.me!.id ? 'Você venceu!' : `${nameOf(view, r.duel.winner)} venceu!`
+    : r.score !== null ? `Nota de ${who}` : view.mode === 'livre' ? `Reações para ${who}` : 'Sem nota: ninguém votou';
+  const lost = r.duel ? r.duel.winner !== null && r.duel.winner !== view.me!.id : sad;
   return (
     <>
-      <Poster tag="Resultado">
-        {r.duel ? (
-          <p className="big-name">{r.duel.winner === null ? 'Empate técnico!' : r.duel.winner === view.me!.id ? 'Você venceu!' : `${nameOf(view, r.duel.winner)} venceu!`}</p>
-        ) : r.score !== null ? <><p className="lead">{who}</p><Price value={r.score} /></>
-          : <><p className="big-name">{view.mode === 'livre' ? `${r.applause} reações` : 'Sem nota'}</p><p className="lead">{view.mode === 'livre' ? `para ${who.toLowerCase() === 'você' ? 'você' : who}` : 'Ninguém votou a tempo.'}</p></>}
-        {r.challengeDone !== null && <p>{r.challengeDone ? 'Desafio cumprido: +0,5' : 'O desafio não convenceu.'}</p>}
-        <Stamps stamps={r.stamps} />
-      </Poster>
+      <MyVisor view={view} actor={mine ? { front: lost ? 'perde' : 'vence' } : { back: 'palma' }} text={text} right={r.duel ? undefined : r.score !== null ? formatScore(r.score) : view.mode === 'livre' ? String(r.applause) : undefined} />
+      {r.challengeDone !== null && <p className="center">{r.challengeDone ? 'Desafio cumprido: +0,5' : 'O desafio não convenceu.'}</p>}
+      <Stamps stamps={r.stamps} />
       <TeamScore view={view} />
       <Ranking view={view} max={5} />
     </>
@@ -181,11 +198,9 @@ function Podium({ view }: { view: View }) {
   const mine = view.awards.filter((a) => a.id === view.me!.id);
   return (
     <div className="stack">
-      <Poster tag="Fim da partida">
-        <p className="big-name">{me ? (me.place === 1 ? 'Campeão da churrasqueira!' : `Você ficou em ${me.place}º`) : 'Obrigado, plateia!'}</p>
-        {me && view.mode !== 'livre' && view.mode !== 'duelo' && <p className="lead">Média {formatScore(me.value)}</p>}
-        {mine.map((a) => <p key={a.title}><b>{a.emoji} {a.title}</b> ({a.detail})</p>)}
-      </Poster>
+      <MyVisor view={view} actor={me ? { front: me.place <= 3 ? 'vence' : 'espera' } : { back: 'festa' }} text={me ? (me.place === 1 ? 'Você venceu a festa!' : `Você ficou em ${me.place}º`) : 'Obrigado, plateia!'}
+        right={me && view.mode !== 'livre' && view.mode !== 'duelo' ? formatScore(me.value) : undefined} />
+      {mine.length > 0 && <ul className="my-awards">{mine.map((a) => <li key={a.title}><Icon id={a.emoji} /><span>{a.title}<small>{a.detail}</small></span></li>)}</ul>}
       <TeamScore view={view} />
       <Ranking view={view} />
     </div>
